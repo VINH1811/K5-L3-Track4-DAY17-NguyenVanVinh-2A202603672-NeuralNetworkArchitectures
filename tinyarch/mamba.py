@@ -16,8 +16,15 @@ import torch.nn.functional as F
 
 def selective_scan(x, delta, A, B, C, D):
     """x, delta: (batch, T, d). A: (d, N). B, C: (batch, T, N). D: (d,). Returns y: (batch, T, d)."""
-    # TODO-M (selective scan): write your code here (see README).
-    raise NotImplementedError("TODO-M (selective scan)")
+    b, T, d = x.shape
+    h = x.new_zeros(b, d, A.shape[1])                            # trạng thái: N số cho mỗi kênh
+    ys = []
+    for t in range(T):
+        dA = torch.exp(delta[:, t, :, None] * A)                 # Ā_t = exp(Δ_t·A): (b, d, N)
+        dBx = delta[:, t, :, None] * B[:, t, None, :] * x[:, t, :, None]   # Δ_t·B_t·x_t: (b, d, N)
+        h = dA * h + dBx                                         # quên một phần, nạp thông tin mới
+        ys.append((h * C[:, t, None, :]).sum(-1) + D * x[:, t])  # y_t = C_t·h_t + D·x_t: (b, d)
+    return torch.stack(ys, dim=1)                                # (b, T, d)
 
 
 class MambaBlock(nn.Module):
